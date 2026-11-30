@@ -39,8 +39,17 @@ class UseCasesTest {
         override suspend fun getEquipoByCodigo(codigo: String): EquipoEntity? =
             equipos.values.firstOrNull { it.codigoInterno.equals(codigo, ignoreCase = true) }
 
-        override fun getDisponiblesParaFechaYBloque(fecha: String, bloqueId: Long, tipo: TipoEquipo?): Flow<List<EquipoEntity>> =
-            flowOf(equipos.values.filter { it.estado == EstadoEquipo.DISPONIBLE })
+        override fun getDisponiblesParaFechaYBloque(
+            fecha: String,
+            bloqueId: Long,
+            tipo: TipoEquipo?,
+            nombre: String
+        ): Flow<List<EquipoEntity>> =
+            flowOf(equipos.values.filter {
+                it.estado == EstadoEquipo.DISPONIBLE &&
+                (tipo == null || it.tipo == tipo) &&
+                (nombre.isBlank() || "${it.tipo.displayName} ${it.marca} ${it.modelo} ${it.codigoInterno}".contains(nombre, ignoreCase = true))
+            })
 
         override suspend fun insertEquipo(equipo: EquipoEntity): Long {
             equipos[equipo.id] = equipo
@@ -65,8 +74,10 @@ class UseCasesTest {
 
     private val fakeReservaRepository = object : ReservaRepository {
         private var vencidasCount = 0
+        var ultimaReservaCreada: ReservaEntity? = null
 
         override suspend fun crearReserva(reserva: ReservaEntity): Result<Long> {
+            ultimaReservaCreada = reserva
             return Result.success(100L)
         }
 
@@ -77,6 +88,8 @@ class UseCasesTest {
         override fun getReservasActivasPorDocente(docenteId: Long): Flow<List<ReservaConDetalle>> = flowOf(emptyList())
 
         override fun getReservasHoyPorDocente(docenteId: Long, fechaHoy: String): Flow<List<ReservaConDetalle>> = flowOf(emptyList())
+
+        override fun getReservasActivasHoy(fechaHoy: String): Flow<List<ReservaConDetalle>> = flowOf(emptyList())
 
         override suspend fun verificarConflictoReserva(equipoId: Long, fecha: String, bloqueId: Long): Boolean = false
 
@@ -121,6 +134,21 @@ class UseCasesTest {
             fechaActual = LocalDate.of(2026, 4, 1)
         )
         assertTrue(result.isSuccess)
+        assertEquals(10L, fakeReservaRepository.ultimaReservaCreada?.docenteId)
+    }
+
+    @Test
+    fun `ReservarEquipoUseCase falla si docenteId es invalido`() = runBlocking {
+        val useCase = ReservarEquipoUseCase(fakeReservaRepository, fakeEquipoRepository)
+        val result = useCase(
+            equipoId = 1L,
+            docenteId = 0L,
+            curso = "1° Medio C",
+            fecha = "2026-04-05",
+            bloqueId = 1L,
+            fechaActual = LocalDate.of(2026, 4, 1)
+        )
+        assertTrue(result.isFailure)
     }
 
     @Test

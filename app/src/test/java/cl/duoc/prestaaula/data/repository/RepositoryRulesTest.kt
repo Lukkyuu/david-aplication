@@ -59,8 +59,16 @@ class RepositoryRulesTest {
                 (estado == null || it.estado == estado) &&
                 (query.isEmpty() || it.codigoInterno.contains(query, true))
             })
-        override fun getDisponiblesParaFechaYBloque(fecha: String, bloqueId: Long, tipo: TipoEquipo?) =
-            flowOf(equiposMemoria.filter { it.estado == EstadoEquipo.DISPONIBLE })
+        override fun getDisponiblesParaFechaYBloque(fecha: String, bloqueId: Long, tipo: TipoEquipo?, nombre: String) =
+            flowOf(equiposMemoria.filter { eq ->
+                eq.estado == EstadoEquipo.DISPONIBLE &&
+                (tipo == null || eq.tipo == tipo) &&
+                (nombre.isBlank() || "${eq.tipo.displayName} ${eq.marca} ${eq.modelo} ${eq.codigoInterno}".contains(nombre, ignoreCase = true)) &&
+                reservasMemoria.none { r ->
+                    r.equipoId == eq.id && r.fecha == fecha && r.bloqueId == bloqueId &&
+                    (r.estado == EstadoReserva.ACTIVA || r.estado == EstadoReserva.RETIRADA)
+                }
+            })
         override suspend fun updateEstado(id: Long, nuevoEstado: EstadoEquipo) {
             val idx = equiposMemoria.indexOfFirst { it.id == id }
             if (idx >= 0) equiposMemoria[idx] = equiposMemoria[idx].copy(estado = nuevoEstado)
@@ -152,6 +160,51 @@ class RepositoryRulesTest {
         equiposMemoria.add(
             EquipoEntity(3L, TipoEquipo.TABLET, "Samsung", "Tab A", "TAB-999", EstadoEquipo.DE_BAJA)
         )
+    }
+
+    @Test
+    fun reserva_rechazaIdentidadDocenteInvalida() = runBlocking {
+        val repo = ReservaRepositoryImpl(
+            reservaDao = fakeReservaDao,
+            equipoDao = fakeEquipoDao,
+            transactionRunner = directTransactionRunner
+        )
+
+        val reservaSinIdentidad = ReservaEntity(
+            equipoId = 1L,
+            docenteId = 0L, // Identidad inválida (sin sesión activa)
+            curso = "3°B",
+            fecha = "2026-10-25",
+            bloqueId = 1L
+        )
+
+        val result = repo.crearReserva(reservaSinIdentidad)
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull()?.message?.contains("identidad de docente válida") == true)
+        assertTrue(reservasMemoria.isEmpty())
+    }
+
+    @Test
+    fun reserva_registraYConservaIdentidadExactaDelDocenteAutenticado() = runBlocking {
+        val repo = ReservaRepositoryImpl(
+            reservaDao = fakeReservaDao,
+            equipoDao = fakeEquipoDao,
+            transactionRunner = directTransactionRunner
+        )
+
+        val reservaDocente2 = ReservaEntity(
+            equipoId = 1L,
+            docenteId = 2L, // María Rodríguez (ID 2L)
+            curso = "4° Medio B",
+            fecha = "2026-10-25",
+            bloqueId = 3L
+        )
+
+        val res = repo.crearReserva(reservaDocente2)
+        assertTrue(res.isSuccess)
+        val guardada = fakeReservaDao.getById(res.getOrThrow())
+        assertEquals(2L, guardada?.docenteId)
+        assertEquals("4° Medio B", guardada?.curso)
     }
 
     @Test
