@@ -48,8 +48,9 @@ class HorarioDocenteViewModel(
 
         viewModelScope.launch {
             val session = authRepository.currentSession.firstOrNull()
-            val docenteId = session?.userId ?: 1L
+            val docenteId = if (session != null && session.userId > 0L) session.userId else 0L
             _uiState.update { it.copy(docenteId = docenteId) }
+            if (docenteId <= 0L) return@launch
 
             bloqueHorarioRepository.getHorarioDocente(docenteId)
                 .onEach { disps ->

@@ -22,6 +22,18 @@ class ReservarEquipoUseCase(
         observaciones: String = "",
         fechaActual: LocalDate = LocalDate.now()
     ): Result<Long> {
+        if (docenteId <= 0L) {
+            return Result.failure(
+                IllegalArgumentException("La reserva debe registrarse con una identidad de docente válida.")
+            )
+        }
+
+        if (equipoId <= 0L) {
+            return Result.failure(
+                IllegalArgumentException("Debe seleccionar un equipo válido para reservar.")
+            )
+        }
+
         val validacionReserva = ReservaValidator.validate(curso, fecha, fechaActual)
         if (validacionReserva is ValidationResult.Error) {
             return Result.failure(IllegalArgumentException(validacionReserva.message))

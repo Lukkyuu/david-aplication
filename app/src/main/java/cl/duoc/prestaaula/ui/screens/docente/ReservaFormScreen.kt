@@ -16,6 +16,7 @@ import androidx.compose.material.icons.automirrored.filled.Comment
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Class
 import androidx.compose.material.icons.filled.Devices
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -102,10 +103,28 @@ fun ReservaFormScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            // Identidad del Docente responsable de la reserva
+            Text(text = "Docente Responsable:", style = MaterialTheme.typography.labelLarge)
+            Spacer(modifier = Modifier.height(4.dp))
+            val docenteIdentidad = if (uiState.docenteId > 0L) {
+                "${uiState.docenteNombre.ifBlank { "Docente" }} (ID #${uiState.docenteId}${if (uiState.docenteEmail.isNotBlank()) " • ${uiState.docenteEmail}" else ""})"
+            } else {
+                "Sin sesión activa"
+            }
+            ValidatedTextField(
+                value = docenteIdentidad,
+                onValueChange = {},
+                label = "Identidad registrada en la reserva",
+                leadingIcon = Icons.Default.Person,
+                readOnly = true
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
             // Equipo seleccionado o información
             Text(text = "Equipo Seleccionado:", style = MaterialTheme.typography.labelLarge)
             Spacer(modifier = Modifier.height(4.dp))
-            val equipoInfo = uiState.equipo?.let { "${it.tipo.displayName} - ${it.codigoInterno} (${it.marca} ${it.modelo})" } ?: "Ningún equipo específico seleccionado"
+            val equipoInfo = uiState.equipo?.let { "${it.tipo.displayName} - ${it.codigoInterno} (${it.marca} ${it.modelo})" } ?: "Seleccione un equipo disponible abajo"
             ValidatedTextField(
                 value = equipoInfo,
                 onValueChange = {},
@@ -113,6 +132,27 @@ fun ReservaFormScreen(
                 leadingIcon = Icons.Default.Devices,
                 readOnly = true
             )
+
+            if (uiState.equiposDisponibles.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Equipos disponibles en fecha y bloque:",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                androidx.compose.foundation.lazy.LazyRow(
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+                ) {
+                    items(uiState.equiposDisponibles.size) { index ->
+                        val eq = uiState.equiposDisponibles[index]
+                        FilterChip(
+                            selected = uiState.equipoId == eq.id || uiState.equipo?.id == eq.id,
+                            onClick = { viewModel.onEquipoChanged(eq.id) },
+                            label = { Text("${eq.codigoInterno} (${eq.marca})") }
+                        )
+                    }
+                }
+            }
 
             Spacer(modifier = Modifier.height(12.dp))
 

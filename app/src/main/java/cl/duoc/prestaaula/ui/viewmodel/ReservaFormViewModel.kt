@@ -19,6 +19,9 @@ import java.time.LocalDate
 data class ReservaFormUiState(
     val equipoId: Long = 0L,
     val equipo: EquipoEntity? = null,
+    val docenteId: Long = 0L,
+    val docenteNombre: String = "",
+    val docenteEmail: String = "",
     val fecha: String = LocalDate.now().toString(),
     val bloqueId: Long = 1L,
     val curso: String = "",
@@ -47,16 +50,23 @@ class ReservaFormViewModel(
 
     private fun loadInitialData() {
         viewModelScope.launch {
+            val session = authRepository.currentSession.first()
+            val validDocenteId = if (session.userId > 0L) session.userId else 0L
             val bloquesList = bloqueHorarioRepository.getBloques().first()
+            val initialBloqueId = bloquesList.firstOrNull()?.id ?: 1L
             val equipoSeleccionado = if (equipoIdArg > 0L) equipoRepository.getEquipoByIdSync(equipoIdArg) else null
-            val equiposList = equipoRepository.getDisponiblesParaFechaYBloque(_uiState.value.fecha, _uiState.value.bloqueId).first()
+            val equiposList = equipoRepository.getDisponiblesParaFechaYBloque(_uiState.value.fecha, initialBloqueId).first()
 
             _uiState.update {
                 it.copy(
-                    bloques = bloquesList,
+                    equipoId = equipoSeleccionado?.id ?: equipoIdArg,
                     equipo = equipoSeleccionado,
+                    docenteId = validDocenteId,
+                    docenteNombre = session.nombreCompleto.ifBlank { session.nombre },
+                    docenteEmail = session.email,
+                    bloques = bloquesList,
                     equiposDisponibles = equiposList,
-                    bloqueId = bloquesList.firstOrNull()?.id ?: 1L
+                    bloqueId = initialBloqueId
                 )
             }
         }
@@ -65,17 +75,17 @@ class ReservaFormViewModel(
     fun onEquipoChanged(id: Long) {
         viewModelScope.launch {
             val eq = equipoRepository.getEquipoByIdSync(id)
-            _uiState.update { it.copy(equipoId = id, equipo = eq) }
+            _uiState.update { it.copy(equipoId = id, equipo = eq, errorMessage = null) }
         }
     }
 
     fun onFechaChanged(fecha: String) {
-        _uiState.update { it.copy(fecha = fecha) }
+        _uiState.update { it.copy(fecha = fecha, errorMessage = null) }
         actualizarEquiposDisponibles()
     }
 
     fun onBloqueChanged(bloqueId: Long) {
-        _uiState.update { it.copy(bloqueId = bloqueId) }
+        _uiState.update { it.copy(bloqueId = bloqueId, errorMessage = null) }
         actualizarEquiposDisponibles()
     }
 
@@ -97,7 +107,8 @@ class ReservaFormViewModel(
 
     fun confirmarReserva() {
         val state = _uiState.value
-        if (state.equipoId <= 0L && state.equipo == null) {
+        val targetEquipoId = if (state.equipoId > 0L) state.equipoId else (state.equipo?.id ?: 0L)
+        if (targetEquipoId <= 0L) {
             _uiState.update { it.copy(errorMessage = "Debe seleccionar un equipo para reservar") }
             return
         }
@@ -109,8 +120,17 @@ class ReservaFormViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             val session = authRepository.currentSession.first()
-            val docenteId = session.userId ?: 1L
-            val targetEquipoId = if (state.equipoId > 0L) state.equipoId else (state.equipo?.id ?: 1L)
+            val docenteId = if (session.userId > 0L) session.userId else 0L
+
+            if (docenteId <= 0L) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = "No hay una sesión activa con identidad de docente válida para registrar la reserva"
+                    )
+                }
+                return@launch
+            }
 
             reservarEquipoUseCase(
                 equipoId = targetEquipoId,
@@ -120,7 +140,15 @@ class ReservaFormViewModel(
                 bloqueId = state.bloqueId,
                 observaciones = state.observaciones
             ).onSuccess {
-                _uiState.update { it.copy(isLoading = false, isSuccess = true) }
+                _uiState.update {
+                    it.copy(
+                        docenteId = docenteId,
+                        docenteNombre = session.nombreCompleto.ifBlank { session.nombre },
+                        docenteEmail = session.email,
+                        isLoading = false,
+                        isSuccess = true
+                    )
+                }
             }.onFailure { exc ->
                 _uiState.update { it.copy(isLoading = false, errorMessage = exc.message ?: "Error al realizar reserva") }
             }

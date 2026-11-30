@@ -6,6 +6,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import cl.duoc.prestaaula.data.local.dao.EquipoDao
 import cl.duoc.prestaaula.data.local.dao.ReservaDao
+import cl.duoc.prestaaula.data.local.dao.UsuarioDao
 import cl.duoc.prestaaula.data.local.entity.ReservaEntity
 import cl.duoc.prestaaula.data.local.relation.ReservaConDetalle
 import cl.duoc.prestaaula.data.local.transaction.TransactionRunner
@@ -20,36 +21,70 @@ class ReservaRepositoryImpl(
     private val reservaDao: ReservaDao,
     private val equipoDao: EquipoDao,
     private val transactionRunner: TransactionRunner,
+    private val usuarioDao: UsuarioDao? = null,
     private val context: Context? = null
 ) : ReservaRepository {
 
     override suspend fun crearReserva(reserva: ReservaEntity): Result<Long> {
-        val equipo = equipoDao.getById(reserva.equipoId)
-            ?: return Result.failure(IllegalArgumentException("El equipo solicitado no existe."))
-
-        if (equipo.estado == EstadoEquipo.EN_MANTENCION || equipo.estado == EstadoEquipo.DE_BAJA) {
-            return Result.failure(IllegalStateException("Este equipo está en estado '${equipo.estado.displayName}' y no se puede reservar."))
+        // Regla de identidad: toda reserva debe registrarse asociada a un docente autenticado válido
+        if (reserva.docenteId <= 0L) {
+            return Result.failure(
+                IllegalArgumentException("La reserva debe registrarse con una identidad de docente válida.")
+            )
         }
 
-        // Regla: No puede haber dos reservas activas del mismo equipo en la misma fecha y bloque
-        val conflicto = reservaDao.getReservaConflicto(reserva.equipoId, reserva.fecha, reserva.bloqueId)
-        if (conflicto != null) {
-            return Result.failure(IllegalStateException("Este equipo ya está reservado para la fecha ${reserva.fecha} en el bloque seleccionado por otro docente."))
+        if (usuarioDao != null) {
+            usuarioDao.getById(reserva.docenteId)
+                ?: return Result.failure(
+                    IllegalArgumentException("No existe un usuario registrado para la identidad de docente indicada (ID ${reserva.docenteId}).")
+                )
         }
 
-        // Regla: Límite de reservas por bloque para el mismo docente (máximo 2)
-        val reservasActivasDocente = reservaDao.countReservasActivasDocenteEnBloque(reserva.docenteId, reserva.fecha, reserva.bloqueId)
-        if (reservasActivasDocente >= 2) {
-            return Result.failure(IllegalStateException("Has alcanzado el límite máximo de 2 reservas activas para el mismo bloque."))
+        if (reserva.equipoId <= 0L) {
+            return Result.failure(IllegalArgumentException("Debe seleccionar un equipo válido para reservar."))
+        }
+
+        if (reserva.curso.trim().isBlank()) {
+            return Result.failure(IllegalArgumentException("Debe ingresar el curso o asignatura para la reserva."))
         }
 
         return try {
-            val id = reservaDao.insert(reserva)
+            val id = transactionRunner.runInTransaction {
+                val equipo = equipoDao.getById(reserva.equipoId)
+                    ?: throw IllegalArgumentException("El equipo solicitado no existe.")
+
+                if (equipo.estado != EstadoEquipo.DISPONIBLE) {
+                    throw IllegalStateException("Este equipo está en estado '${equipo.estado.displayName}' y no se puede reservar.")
+                }
+
+                // Regla: No puede haber dos reservas activas del mismo equipo en la misma fecha y bloque
+                val conflicto = reservaDao.getReservaConflicto(reserva.equipoId, reserva.fecha, reserva.bloqueId)
+                if (conflicto != null) {
+                    throw IllegalStateException("Este equipo ya está reservado para la fecha ${reserva.fecha} en el bloque seleccionado por otro docente.")
+                }
+
+                // Regla: Límite de reservas por bloque para la misma identidad de docente (máximo 2)
+                val reservasActivasDocente = reservaDao.countReservasActivasDocenteEnBloque(
+                    docenteId = reserva.docenteId,
+                    fecha = reserva.fecha,
+                    bloqueId = reserva.bloqueId
+                )
+                if (reservasActivasDocente >= 2) {
+                    throw IllegalStateException("Has alcanzado el límite máximo de 2 reservas activas para el mismo bloque.")
+                }
+
+                val reservaNormalizada = reserva.copy(
+                    curso = reserva.curso.trim(),
+                    observaciones = reserva.observaciones.trim(),
+                    estado = EstadoReserva.ACTIVA
+                )
+                reservaDao.insert(reservaNormalizada)
+            }
             context?.let { ctx ->
                 try {
                     val data = Data.Builder()
                         .putString("titulo", "Recordatorio Reserva CRA")
-                        .putString("mensaje", "Tiene una reserva activa para el curso ${reserva.curso} el ${reserva.fecha}.")
+                        .putString("mensaje", "Tiene una reserva activa para el curso ${reserva.curso.trim()} el ${reserva.fecha}.")
                         .build()
 
                     val workRequest = OneTimeWorkRequestBuilder<ReminderWorker>()
