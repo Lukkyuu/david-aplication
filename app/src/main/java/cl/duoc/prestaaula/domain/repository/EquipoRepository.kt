@@ -10,7 +10,12 @@ interface EquipoRepository {
     fun getEquipoById(id: Long): Flow<EquipoEntity?>
     suspend fun getEquipoByIdSync(id: Long): EquipoEntity?
     suspend fun getEquipoByCodigo(codigo: String): EquipoEntity?
-    fun getDisponiblesParaFechaYBloque(fecha: String, bloqueId: Long, tipo: TipoEquipo? = null): Flow<List<EquipoEntity>>
+    fun getDisponiblesParaFechaYBloque(
+        fecha: String,
+        bloqueId: Long,
+        tipo: TipoEquipo? = null,
+        nombre: String = ""
+    ): Flow<List<EquipoEntity>>
     suspend fun insertEquipo(equipo: EquipoEntity): Long
     suspend fun updateEquipo(equipo: EquipoEntity)
     suspend fun deleteEquipo(equipo: EquipoEntity)

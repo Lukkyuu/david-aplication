@@ -8,6 +8,9 @@ import cl.duoc.prestaaula.data.datastore.UserSessionDataStore
 import cl.duoc.prestaaula.data.local.PrestaAulaDatabase
 import cl.duoc.prestaaula.data.local.transaction.RoomTransactionRunner
 import cl.duoc.prestaaula.data.local.transaction.TransactionRunner
+import cl.duoc.prestaaula.data.remote.DefaultEduForalCatalogoDataSource
+import cl.duoc.prestaaula.data.remote.EduForalApiService
+import cl.duoc.prestaaula.data.remote.EduForalCatalogoDataSource
 import cl.duoc.prestaaula.data.repository.AuthRepositoryImpl
 import cl.duoc.prestaaula.data.repository.BloqueHorarioRepositoryImpl
 import cl.duoc.prestaaula.data.repository.EquipoRepositoryImpl
@@ -41,6 +44,8 @@ interface AppContainer {
     val reservaRepository: ReservaRepository
     val prestamoRepository: PrestamoRepository
     val bloqueHorarioRepository: BloqueHorarioRepository
+    val eduForalApiService: EduForalApiService
+    val eduForalCatalogoDataSource: EduForalCatalogoDataSource
 
     val reservarEquipoUseCase: ReservarEquipoUseCase
     val registrarPrestamoUseCase: RegistrarPrestamoUseCase
@@ -95,8 +100,17 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             reservaDao = database.reservaDao(),
             equipoDao = database.equipoDao(),
             transactionRunner = transactionRunner,
+            usuarioDao = database.usuarioDao(),
             context = context
         )
+    }
+
+    override val eduForalApiService: EduForalApiService by lazy {
+        EduForalApiService.create()
+    }
+
+    override val eduForalCatalogoDataSource: EduForalCatalogoDataSource by lazy {
+        DefaultEduForalCatalogoDataSource(apiService = eduForalApiService)
     }
 
     override val prestamoRepository: PrestamoRepository by lazy {

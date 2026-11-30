@@ -55,8 +55,14 @@ interface EquipoDao {
 
     @Query("""
         SELECT * FROM equipos
-        WHERE estado NOT IN ('EN_MANTENCION', 'DE_BAJA')
+        WHERE estado = 'DISPONIBLE'
           AND (:tipo IS NULL OR tipo = :tipo)
+          AND (:nombre = '' OR
+               codigoInterno LIKE '%' || :nombre || '%' OR
+               marca LIKE '%' || :nombre || '%' OR
+               modelo LIKE '%' || :nombre || '%' OR
+               (marca || ' ' || modelo) LIKE '%' || :nombre || '%' OR
+               tipo LIKE '%' || :nombre || '%')
           AND id NOT IN (
               SELECT equipoId FROM reservas
               WHERE fecha = :fecha
@@ -65,7 +71,12 @@ interface EquipoDao {
           )
         ORDER BY tipo ASC, codigoInterno ASC
     """)
-    fun getDisponiblesParaFechaYBloque(fecha: String, bloqueId: Long, tipo: TipoEquipo? = null): Flow<List<EquipoEntity>>
+    fun getDisponiblesParaFechaYBloque(
+        fecha: String,
+        bloqueId: Long,
+        tipo: TipoEquipo? = null,
+        nombre: String = ""
+    ): Flow<List<EquipoEntity>>
 
     @Query("UPDATE equipos SET estado = :nuevoEstado WHERE id = :id")
     suspend fun updateEstado(id: Long, nuevoEstado: EstadoEquipo)

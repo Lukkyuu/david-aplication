@@ -21,6 +21,7 @@ object RoleNavItems {
         return when (rol) {
             RolUsuario.DOCENTE -> listOf(
                 NavItem("Inicio", Screen.DocenteHome.route, Icons.Default.Home),
+                NavItem("Catálogo", Screen.Disponibilidad.route, Icons.Default.Devices),
                 NavItem("Reservas", Screen.MisReservas.route, Icons.Default.CalendarMonth),
                 NavItem("Perfil", Screen.Perfil.route, Icons.Default.Person)
             )

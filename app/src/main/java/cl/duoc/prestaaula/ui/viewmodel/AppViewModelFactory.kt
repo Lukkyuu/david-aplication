@@ -28,13 +28,20 @@ class AppViewModelFactory(
                 DocenteHomeViewModel(container.authRepository, container.reservaRepository, container.prestamoRepository) as T
             }
             modelClass.isAssignableFrom(DisponibilidadViewModel::class.java) -> {
-                DisponibilidadViewModel(container.equipoRepository, container.bloqueHorarioRepository) as T
+                DisponibilidadViewModel(
+                    equipoRepository = container.equipoRepository,
+                    bloqueHorarioRepository = container.bloqueHorarioRepository,
+                    eduForalCatalogoDataSource = container.eduForalCatalogoDataSource
+                ) as T
             }
             modelClass.isAssignableFrom(ReservaFormViewModel::class.java) -> {
                 ReservaFormViewModel(extraArgLong, container.authRepository, container.equipoRepository, container.bloqueHorarioRepository, container.reservarEquipoUseCase) as T
             }
             modelClass.isAssignableFrom(MisReservasViewModel::class.java) -> {
                 MisReservasViewModel(container.authRepository, container.reservaRepository) as T
+            }
+            modelClass.isAssignableFrom(HorarioDocenteViewModel::class.java) -> {
+                HorarioDocenteViewModel(container.authRepository, container.bloqueHorarioRepository) as T
             }
             modelClass.isAssignableFrom(InventarioViewModel::class.java) -> {
                 InventarioViewModel(container.equipoRepository) as T
@@ -54,6 +61,9 @@ class AppViewModelFactory(
             }
             modelClass.isAssignableFrom(CraDashboardViewModel::class.java) -> {
                 CraDashboardViewModel(container.equipoRepository, container.prestamoRepository) as T
+            }
+            modelClass.isAssignableFrom(ReportesViewModel::class.java) -> {
+                ReportesViewModel(container.equipoRepository, container.prestamoRepository) as T
             }
             else -> throw IllegalArgumentException("ViewModel no registrado en AppViewModelFactory: ${modelClass.name}")
         }

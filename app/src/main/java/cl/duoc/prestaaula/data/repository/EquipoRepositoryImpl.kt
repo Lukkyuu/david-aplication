@@ -6,6 +6,7 @@ import cl.duoc.prestaaula.domain.model.EstadoEquipo
 import cl.duoc.prestaaula.domain.model.TipoEquipo
 import cl.duoc.prestaaula.domain.repository.EquipoRepository
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 class EquipoRepositoryImpl(
     private val equipoDao: EquipoDao
@@ -27,8 +28,24 @@ class EquipoRepositoryImpl(
         return equipoDao.getByCodigo(codigo.trim())
     }
 
-    override fun getDisponiblesParaFechaYBloque(fecha: String, bloqueId: Long, tipo: TipoEquipo?): Flow<List<EquipoEntity>> {
-        return equipoDao.getDisponiblesParaFechaYBloque(fecha, bloqueId, tipo)
+    override fun getDisponiblesParaFechaYBloque(
+        fecha: String,
+        bloqueId: Long,
+        tipo: TipoEquipo?,
+        nombre: String
+    ): Flow<List<EquipoEntity>> {
+        val cleanQuery = nombre.trim()
+        return equipoDao.getDisponiblesParaFechaYBloque(fecha, bloqueId, tipo, cleanQuery)
+            .map { equipos ->
+                if (cleanQuery.isEmpty()) {
+                    equipos
+                } else {
+                    equipos.filter { eq ->
+                        val fullName = "${eq.tipo.displayName} ${eq.marca} ${eq.modelo} ${eq.codigoInterno}"
+                        fullName.contains(cleanQuery, ignoreCase = true)
+                    }
+                }
+            }
     }
 
     override suspend fun insertEquipo(equipo: EquipoEntity): Long {
