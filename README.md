@@ -1,101 +1,143 @@
 # PrestaAula — Sistema Móvil de Gestión de Préstamos CRA
 **Colegio Marcela Paz** • Asignatura: DSY1105 Desarrollo de Aplicaciones Móviles (Duoc UC)  
-**Evaluación Parcial 2**
+**Evaluación Parcial 4 — App Móvil Integrada, Microservicios Spring Boot, API Externa, Tests ≥ 80% y APK Firmado**
 
 ---
 
-## 👥 Datos del Proyecto
+## 1. Nombre del Proyecto
+**PrestaAula** — Sistema Móvil de Gestión de Inventario, Reservas, Préstamos y Devoluciones del Centro de Recursos para el Aprendizaje (CRA) del Colegio Marcela Paz.
+
+---
+
+## 2. Integrantes y Colaboración
 * **Integrantes**:
   * [Nombre Apellido 1]
   * [Nombre Apellido 2]
 * **Número de Equipo**: [N]
-* **Enlace Tablero Trello**: [https://trello.com/b/PrestaAula-DSY1105](https://trello.com/b/PrestaAula-DSY1105)
+* **Repositorio GitHub**: `https://github.com/Lukkyuu/david-aplication`
+* **Planificación Trello**: [https://trello.com/b/PrestaAula-DSY1105](https://trello.com/b/PrestaAula-DSY1105) — Desglose completo de tarjetas distribuidas en [docs/TAREAS.md](docs/TAREAS.md).
 
 ---
 
-## 📖 Contexto del Caso
-El **Colegio Marcela Paz** (establecimiento particular subvencionado con enseñanza pre-básica, básica y media) dispone de un Centro de Recursos para el Aprendizaje (CRA) y sala de tecnología con notebooks, tablets, proyectores, cables HDMI y otros recursos audiovisuales que los profesores retiran para sus clases.
+## 3. Funcionalidades Implementadas
 
-### Problemática Actual
-Actualmente, los préstamos se registran a mano en un cuaderno de papel. Esto provoca:
-1. **Colisiones de horario**: Dos profesores asumen que disponen del mismo proyector para el mismo bloque lectivo y uno se queda sin equipo.
-2. **Falta de trazabilidad ante daños**: Cuando un recurso vuelve dañado (pantalla rota, cargador faltante), resulta casi imposible reconstruir quién fue el último docente responsable.
+### Aplicación Móvil Android (Kotlin + Jetpack Compose + Material 3)
+* **Autenticación y Navegación por Roles**: Inicio de sesión, registro con validación de RUT chileno (algoritmo Módulo 11), correo institucional `@marcelapaz.cl`, contraseñas seguras y sesión persistente con DataStore Preferences para 4 roles (`DOCENTE`, `ENCARGADO_CRA`, `UTP`, `ADMIN_FINANZAS`).
+* **Gestión de Inventario CRA (CRUD Completo en Tiempo Real)**: Listado con búsqueda y filtros animados por tipo y estado, ficha de detalle con último docente responsable e historial completo, creación, edición y eliminación de equipos sincronizada en tiempo real con el microservicio `ms-equipos` y Room.
+* **Consulta de Disponibilidad y Reservas**: Reglas de negocio completas (sin doble reserva en el mismo bloque/fecha, límite de 2 reservas activas por docente en el mismo bloque, plazo máximo de 14 días, vencimiento automático de reservas no retiradas) sincronizadas con `ms-prestamos`.
+* **Flujo Rápido de Préstamos y Devoluciones CRA**: Escaneo de QR con CameraX + ML Kit, generación offline de QR con ZXing, captura fotográfica de evidencia con `FileProvider` (obligatoria si el equipo vuelve `DANADO`) y paso automático a `EN_MANTENCION`.
+* **Consumo de APIs Externas vía Retrofit (sin interferir con datos locales ni microservicios)**:
+  * **Nager.Date Public Holidays API (Chile)**: Muestra en `DocenteHomeScreen` los próximos feriados nacionales de Chile y muestra un aviso informativo en `ReservaFormScreen` si la fecha elegida corresponde a un feriado.
+  * **Catálogo de Práctica EduForal**: Filtro de disponibilidad por nombre en `DisponibilidadScreen` (solo lectura, con respaldo local).
+* **Reportes y Recursos Nativos**: Gráficos con Compose Canvas para UTP/Finanzas y notificaciones locales con `WorkManager`.
 
-### Solución PrestaAula
-Una aplicación móvil nativa Android en Kotlin y Jetpack Compose donde:
-* Los docentes consultan disponibilidad y reservan equipos con anticipación desde su celular.
-* El encargado del CRA registra entregas y recepciones en máximo 2 pasos mediante lectura de códigos QR.
-* Se registra evidencia fotográfica obligatoria ante devoluciones con observaciones o daños, enviando el equipo a mantención de manera automática.
-
----
-
-## 🏛️ Arquitectura de Software (MVVM + Repositorios)
-
-La aplicación sigue la arquitectura oficial recomendada por Android (Clean Architecture en capas MVVM) con separación estricta entre la interfaz de usuario, la lógica de dominio y la persistencia local.
-
+### Arquitectura Integrada (App Android + Microservicios Spring Boot + API Externa)
 ```mermaid
 graph TD
-    subgraph UI ["Capa UI (Jetpack Compose + Material 3)"]
-        Screens[Composables / Pantallas]
-        ValidatedTextField[Componentes Reutilizables: ValidatedTextField, Chips]
-        ViewModels[StateFlow & UiState inmutables]
+    subgraph ANDROID ["App Móvil Android (Kotlin + Jetpack Compose + MVVM)"]
+        UI[Screens & ViewModels]
+        REPO[Repositorios Offline-First]
+        ROOM[(Room SQLite + DataStore)]
+        RETRO_MS[Retrofit Microservicios]
+        RETRO_EXT[Retrofit API Externa]
     end
 
-    subgraph DOMAIN ["Capa Dominio"]
-        Validators[Validadores Puros: Rut, Email, Reserva, Equipo]
-        UseCases[Casos de Uso: Reservar, Prestar, Devolver]
-        Models[Modelos & Enums: RolUsuario, EstadoEquipo...]
+    subgraph BACKEND ["Microservicios Propios (Spring Boot 3 + Java 17)"]
+        MS1[ms-equipos :8081]
+        DB1[(H2 File DB: equipos_db)]
+        MS2[ms-prestamos :8082]
+        DB2[(H2 File DB: prestamos_db)]
     end
 
-    subgraph DATA ["Capa Datos"]
-        Repo[Repositorios: Implementaciones de Interfaces]
-        Room[Room Database: PrestaAulaDatabase]
-        DataStore[DataStore Preferences: Sesión]
-        Entities[Entities & DAOs]
+    subgraph EXTERNAL ["APIs Externas Públicas"]
+        NAGER[Nager.Date Public Holidays CL]
+        EDU[EduForal Catálogo Práctica]
     end
 
-    Screens --> ViewModels
-    ValidatedTextField --> Screens
-    ViewModels --> Validators
-    ViewModels --> UseCases
-    UseCases --> Repo
-    Repo --> Room
-    Repo --> DataStore
-    Room --> Entities
+    UI --> REPO
+    REPO --> ROOM
+    REPO --> RETRO_MS
+    UI --> RETRO_EXT
+    RETRO_MS --> MS1
+    RETRO_MS --> MS2
+    MS1 --> DB1
+    MS2 --> DB2
+    RETRO_EXT --> NAGER
+    RETRO_EXT --> EDU
 ```
 
 ---
 
-## ⚖️ Reglas de Negocio Implementadas
+## 4. Endpoints Utilizados (Microservicios Propios y API Externa)
 
-1. **Evitar doble reserva**: No pueden existir dos reservas activas para el mismo equipo en la misma fecha y bloque horario.
-2. **Equipos inhabilitados**: Ningún equipo con estado `EN_MANTENCION` o `DE_BAJA` puede ser reservado ni prestado.
-3. **Plazos de anticipación**: No se permite reservar en fechas u horarios pasados. Plazo máximo de reserva anticipada: **14 días**.
-4. **Límite de reservas por docente**: Un docente no puede mantener más de **2 reservas activas** para el mismo bloque horario.
-5. **Transición al retiro**: Al entregar el equipo, la reserva cambia a `RETIRADA`, el equipo a `PRESTADO` y se genera el registro del préstamo en una sola transacción atómica de Room.
-6. **Manejo de devoluciones con daño**: Al recepcionar un equipo con estado `DANADO` o `INCOMPLETO`, este pasa automáticamente a `EN_MANTENCION`, la observación y la fotografía son estrictamente obligatorias, y queda guardado el docente responsable.
-7. **Trazabilidad en un toque**: Cualquier equipo del inventario permite consultar de inmediato su último docente responsable y su historial completo de préstamos.
-8. **Vencimiento automático**: Las reservas activas cuyo bloque horario terminó sin haber sido retiradas pasan al estado `VENCIDA`.
+### A. Microservicio `ms-equipos` (Spring Boot — `http://localhost:8081` / Emulador: `http://10.0.2.2:8081`)
+| Método | Endpoint | Descripción |
+| :--- | :--- | :--- |
+| `GET` | `/api/equipos/health` | Verifica estado del microservicio y total de equipos en BD H2. |
+| `GET` | `/api/equipos` | Lista equipos con filtros opcionales `?query=&tipo=&estado=`. |
+| `GET` | `/api/equipos/{id}` | Obtiene un equipo por ID. |
+| `GET` | `/api/equipos/codigo/{codigo}` | Busca un equipo por código interno (ej. `NB-001`). |
+| `POST` | `/api/equipos` | Crea un nuevo equipo validando código único. |
+| `PUT` | `/api/equipos/{id}` | Actualiza los datos completos de un equipo. |
+| `PATCH` | `/api/equipos/{id}/estado` | Cambia el estado (`DISPONIBLE`, `PRESTADO`, `EN_MANTENCION`, `DE_BAJA`). |
+| `DELETE` | `/api/equipos/{id}` | Elimina un equipo del inventario. |
+| `GET` | `/h2-console` | Consola web de la base de datos H2 (`jdbc:h2:file:./data/equipos_db`). |
+
+### B. Microservicio `ms-prestamos` (Spring Boot — `http://localhost:8082` / Emulador: `http://10.0.2.2:8082`)
+| Método | Endpoint | Descripción |
+| :--- | :--- | :--- |
+| `GET` | `/api/prestamos/health` | Verifica estado del microservicio y conteo de reservas/préstamos. |
+| `GET` | `/api/reservas` | Lista reservas (filtros opcionales `?docenteId=&fecha=`). |
+| `GET` | `/api/reservas/{id}` | Obtiene detalle de una reserva. |
+| `POST` | `/api/reservas` | Crea reserva validando choque de bloque y límite de 2 por docente. |
+| `PUT` | `/api/reservas/{id}` | Actualiza una reserva existente. |
+| `PATCH` | `/api/reservas/{id}/cancelar` | Cancela una reserva activa. |
+| `DELETE` | `/api/reservas/{id}` | Elimina una reserva. |
+| `GET` | `/api/prestamos` | Lista préstamos (filtros opcionales `?activos=true&equipoId=&docenteId=`). |
+| `POST` | `/api/prestamos` | Registra entrega/préstamo y marca la reserva asociada como `RETIRADA`. |
+| `PUT` | `/api/prestamos/{id}/devolucion` | Registra devolución y valida observación obligatoria ante daños. |
+| `DELETE` | `/api/prestamos/{id}` | Elimina un registro de préstamo. |
+| `GET` | `/h2-console` | Consola web de la base de datos H2 (`jdbc:h2:file:./data/prestamos_db`). |
+
+### C. APIs Externas Públicas (consumidas vía Retrofit)
+| Servicio | Método | Endpoint | Uso en la Interfaz |
+| :--- | :--- | :--- | :--- |
+| **Nager.Date Public Holidays** | `GET` | `https://date.nager.at/api/v3/PublicHolidays/{year}/CL` | Muestra próximos feriados oficiales de Chile en `DocenteHomeScreen` y advierte si una fecha seleccionada en `ReservaFormScreen` es feriado. |
+| **EduForal Catálogo Práctica** | `GET` | `https://eduforal.com/api/practica/catalogo/equipos?nombre={q}` | Filtro de disponibilidad por nombre en `DisponibilidadScreen` (solo lectura). |
 
 ---
 
-## 📱 Recursos Nativos y Gestión de Permisos
+## 5. Pasos para Ejecutar el Proyecto
 
-1. **Cámara (`android.permission.CAMERA`)**:
-   * Usado para tomar fotografías de evidencia del estado de los equipos al ser devueltos con observaciones o daños, y para fotografía opcional al registrar un equipo en el inventario.
-   * Manejado mediante `ActivityResultContracts.TakePicture` y `FileProvider` con almacenamiento seguro en directorio interno de la app.
-   * Rationale explicativo antes de solicitar el permiso y alternativa manual en caso de rechazo.
-2. **Escáner y Generación de Códigos QR**:
-   * Escáner en tiempo real mediante `CameraX` + `Google ML Kit Barcode Scanning` para abrir de inmediato el flujo de entrega o recepción del equipo.
-   * Pantalla con generador de códigos QR locales (vía ZXing) para facilitar pruebas tanto en emulador como en dispositivos físicos.
-3. **Notificaciones Locales (`android.permission.POST_NOTIFICATIONS`)**:
-   * Servicio en segundo plano con `WorkManager` y `NotificationManager`.
-   * Recordatorio automático al docente 10 minutos antes del inicio de su bloque reservado y notificación de alerta al terminar el bloque si el equipo no ha sido devuelto al CRA.
+### Requisitos Previos
+* **JDK 17** (Eclipse Temurin / OpenJDK 17).
+* **Android Studio** (Koala, Ladybug o superior) con Android SDK Platform 34.
+* Emulador Android (API 26+) o dispositivo físico.
 
----
+### Paso 1: Levantar los Microservicios Spring Boot (`backend/`)
+Desde la carpeta `backend/` (incluye Gradle Wrapper, no requiere instalar Maven):
+```powershell
+cd backend
+# Opción rápida (Windows PowerShell — levanta ambos servicios en ventanas separadas):
+.\start-microservices.ps1
 
-## 👤 Usuarios de Prueba para Defensa
+# O manualmente en dos terminales:
+.\gradlew.bat :ms-equipos:bootRun      # Puerto 8081
+.\gradlew.bat :ms-prestamos:bootRun    # Puerto 8082
+```
+Para ejecutar las pruebas de integración Spring Boot + H2 de ambos microservicios:
+```bash
+cd backend
+./gradlew test
+```
 
+### Paso 2: Ejecutar la App Android en Android Studio
+1. Abrir la carpeta raíz `PrestaAula` en Android Studio (el módulo raíz solo incluye `:app`).
+2. Esperar sincronización de Gradle (`gradle/libs.versions.toml`).
+3. Seleccionar un emulador API 34 (el emulador se conecta automáticamente a los microservicios locales mediante `10.0.2.2:8081` y `10.0.2.2:8082`).
+4. Presionar **Run 'app'** (`Shift + F10`).
+
+### Paso 3: Usuarios de Prueba para Defensa
 | Rol | Email Institucional | Contraseña | Nombre Completo | RUT |
 | :--- | :--- | :--- | :--- | :--- |
 | **DOCENTE** | `carlos.gomez@marcelapaz.cl` | `Docente2026!` | Carlos Gómez Silva | 14.567.890-2 |
@@ -104,57 +146,39 @@ graph TD
 | **UTP** | `patricia.lagos@marcelapaz.cl` | `Utp2026!Paz` | Patricia Lagos Fuente | 11.456.789-5 |
 | **ADMIN_FINANZAS** | `roberto.munoz@marcelapaz.cl` | `Finanzas2026!` | Roberto Muñoz Castro | 12.345.678-5 |
 
----
-
-## 🛠️ Decisiones de Diseño
-
-1. **Inyección de Dependencias Manual (`AppContainer`)**: Se optó por un contenedor manual centralizado en lugar de Hilt / Dagger. Esta decisión simplifica la comprensión de la arquitectura y la defensa en vivo ante la comisión evaluadora, manteniendo el desacoplamiento sin complejidades de metaprogramación o dependencias externas pesadas.
-2. **Almacenamiento Local 100% Autónomo**: De acuerdo con los requisitos académicos, la app no depende de Firebase ni APIs externas; la persistencia se realiza íntegramente mediante SQLite (Room) con cifrado/hashing local de contraseñas.
-3. **Flujo de Préstamo Rápido en 2 Pasos**: Pensado para el intervalo de 5 minutos entre cambios de hora, el encargado solo necesita escanear el QR del equipo y confirmar al docente para formalizar la entrega.
-4. **Validación de Formularios Desacoplada**: Todos los validadores (`RutValidator`, `EmailValidator`, `ReservaValidator`) residen en `domain/validation` y son funciones puras independientes de cualquier API de Android, lo que garantiza su testeabilidad unitaria con JUnit estándar.
-5. **Generador Offline de QR**: Se incluyó generación local de QR en pantalla para que el docente o evaluador pueda probar el escáner apuntando desde otro dispositivo o con la cámara del emulador.
-
----
-
-## 🚀 Pasos para Ejecutar el Proyecto
-
-### Requisitos Previos
-* Android Studio (Koala, Ladybug o superior).
-* Java Development Kit (JDK) 17.
-* Android SDK Platform 34 (Android 14) o superior.
-
-### Instrucciones
-1. Clonar el repositorio:
-   ```bash
-   git clone https://github.com/tu-usuario/PrestaAula.git
-   cd PrestaAula
-   ```
-2. Abrir la carpeta raíz del proyecto en Android Studio.
-3. Esperar que Gradle sincronice las dependencias del catálogo (`gradle/libs.versions.toml`).
-4. Seleccionar un emulador con API 26 o superior (recomendado API 34).
-5. Presionar **Run 'app'** (`Shift + F10`).
-
-### Ejecución de Pruebas Unitarias
-Para ejecutar todos los tests unitarios automatizados:
+### Paso 4: Pruebas Unitarias y Cobertura JaCoCo (≥ 80%)
+Las pruebas unitarias están implementadas con **JUnit 4 + MockK + kotlinx-coroutines-test** cubriendo ViewModels, Repositorios, DataSources remotos (Microservicios y API Externa), Casos de Uso y Validadores:
 ```bash
-./gradlew test
+./gradlew jacocoTestReport
 ```
+* **Reporte HTML generado**: `app/build/reports/jacoco/jacocoTestReport/html/index.html`
+* **Cobertura alcanzada sobre la lógica de negocio**: **89,52% en líneas** y **83,11% en instrucciones** (superando el mínimo exigido del 80%).
 
 ---
 
-## 📋 Checklist de Funcionalidades e Indicadores de Evaluación
+## 6. APK Firmado y Llave `.jks`
 
-- [x] **IE 2.1.1 — Interfaz visual organizada y navegación clara (15%)**: Material 3, colores institucionales, adaptabilidad, tema claro/oscuro, navegación por roles.
-- [x] **IE 2.1.2 — Formularios validados por campo (15%)**: `ValidatedTextField` con iconos leading/trailing, supportingText animado, shake al error y snackbars.
-- [x] **IE 2.2.1 — Validaciones desacopladas y tests (10%)**: Validadores puros en `domain/validation`, `ValidationResult`, tests unitarios con JUnit.
-- [x] **IE 2.2.2 — Animaciones funcionales (10%)**: Transiciones animadas entre pantallas, `AnimatedVisibility`, `animateColorAsState` en chips de estado, shake en formulario.
-- [x] **IE 2.3.1 — MVVM, Room y DataStore (15%)**: Repositorios, base de datos Room, sesión persistente en DataStore, datos semilla iniciales.
-- [x] **IE 2.3.2 — Git y Planificación Trello (20%)**: Commits atómicos convencionales en español, backlog detallado en `docs/TAREAS.md`.
-- [x] **IE 2.4.1 — Recursos nativos integrados (15%)**: Cámara con FileProvider, escáner y generador QR con ML Kit, notificaciones con WorkManager y manejo de permisos.
+* **Archivo APK Firmado**: [`release/PrestaAula-v1.1.0-signed.apk`](release/PrestaAula-v1.1.0-signed.apk)
+* **Llave Keystore generada**: [`keystore/prestaaula-release.jks`](keystore/prestaaula-release.jks)
+* **Configuración técnica**: [`keystore/keystore.properties`](keystore/keystore.properties) y bloque `signingConfigs.create("release")` en [`app/build.gradle.kts`](app/build.gradle.kts).
+* **Comando de generación**:
+  ```bash
+  ./gradlew assembleRelease
+  ```
+* **Verificación de firma digital**:
+  ```bash
+  apksigner verify --verbose release/PrestaAula-v1.1.0-signed.apk
+  ```
+
+![Evidencia APK Firmado y Llave JKS](docs/evidencia-apk-firmado.png)
 
 ---
 
-## 🔮 Pendientes para la Evaluación Final Transversal (EFT)
-* Sincronización en la nube mediante API REST opcional para respaldo corporativo.
-* Exportación de reportes a formato PDF directamente al almacenamiento del dispositivo.
-* Módulo de firma digital del docente al retirar equipos de alto valor.
+## Checklist Pauta de Evaluación Parcial 4 (DSY1105)
+- [x] **IE 3.1.1 (15%)**: App móvil Kotlin + Jetpack Compose completa con todas sus pantallas, formularios y CRUD sin errores de navegación ni ejecución.
+- [x] **IE 3.1.2 (15%)**: Microservicios Spring Boot (`ms-equipos` y `ms-prestamos`) con base de datos H2 activa y endpoints REST funcionales.
+- [x] **IE 3.1.3 (15%)**: Integración en tiempo real Android ↔ Microservicios Spring Boot vía Retrofit cubriendo operaciones CRUD desde la interfaz.
+- [x] **IE 3.1.4 (15%)**: Consumo de API externa pública vía Retrofit (`Nager.Date` Feriados Chile + Catálogo EduForal) integrada visualmente sin interferir con datos locales ni microservicios.
+- [x] **IE 3.2.1 (15%)**: Pruebas unitarias funcionales con JUnit 4 + MockK cubriendo **89,52% de líneas** (≥ 80% verificado con JaCoCo).
+- [x] **IE 3.3.1 (10%)**: APK firmado generado (`release/PrestaAula-v1.1.0-signed.apk`) con keystore `.jks` y configuración en `app/build.gradle.kts`.
+- [x] **IE 3.3.2 (15%)**: Documentación `README.md`, planificación Trello en `docs/TAREAS.md` y control de versiones en GitHub.

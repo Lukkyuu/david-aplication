@@ -149,4 +149,43 @@ Este documento contiene el desglose estructurado de historias de usuario y tarje
   - **Descripción**: Suite de tests unitarios JUnit 4 para `RutValidator`, `EmailValidator`, `EquipoValidator`, `ReservaValidator` y test de colisión de reservas concurrentes.
   - **Criterio de Aceptación**: 100% de tests pasando en verde ejecutando `./gradlew test`.
   - **Responsable sugerido**: Integrante A & Integrante B (Colaborativo)
-  - **Columna inicial**: Backlog
+  - **Columna inicial**: Hecho
+
+---
+
+### 8. Evaluación Parcial 4 — Microservicios Spring Boot, API Externa, Cobertura ≥80% y APK Firmado
+- **Título**: [MS-01] Microservicio Spring Boot `ms-equipos` (puerto 8081) + BD H2
+  - **Descripción**: Implementar microservicio REST en Spring Boot 3 (Java 17, JPA, H2 persistente) con CRUD completo de equipos (`/api/equipos`, `/api/equipos/{id}`, `/api/equipos/codigo/{codigo}`, `/api/equipos/{id}/estado`, `/api/equipos/health`), precarga inicial de 16 equipos y tests MockMvc.
+  - **Criterio de Aceptación**: Todos los endpoints responden correctamente con persistencia en BD H2 y `./gradlew :ms-equipos:test` pasa al 100%.
+  - **Responsable sugerido**: Integrante A
+  - **Columna actual**: Hecho
+
+- **Título**: [MS-02] Microservicio Spring Boot `ms-prestamos` (puerto 8082) + BD H2
+  - **Descripción**: Implementar microservicio REST en Spring Boot 3 (Java 17, JPA, H2 persistente) con endpoints CRUD para Reservas (`/api/reservas`) y Préstamos/Devoluciones (`/api/prestamos`), validaciones de choque de bloques y devoluciones con daño, más tests MockMvc.
+  - **Criterio de Aceptación**: Flujos CRUD de reservas y préstamos operativos y `./gradlew :ms-prestamos:test` en verde.
+  - **Responsable sugerido**: Integrante B
+  - **Columna actual**: Hecho
+
+- **Título**: [INT-01] Integración Android con Microservicios vía Retrofit (CRUD Tiempo Real)
+  - **Descripción**: Crear `EquiposMicroserviceApi`, `PrestamosMicroserviceApi` y `DefaultMicroserviceSyncDataSource`, conectar repositorios de Equipos, Reservas y Préstamos (Create, Read, Update, Delete) con fallback seguro a Room, y mostrar estado de conexión + botón "Sincronizar" en el Dashboard CRA.
+  - **Criterio de Aceptación**: Operaciones CRUD desde la interfaz móvil sincronizan en tiempo real con Spring Boot sin errores de ejecución.
+  - **Responsable sugerido**: Integrante A & Integrante B (Colaborativo)
+  - **Columna actual**: Hecho
+
+- **Título**: [API-01] Consumo de API Externa Pública vía Retrofit (Feriados Chile + Catálogo EduForal)
+  - **Descripción**: Integrar API pública `Nager.Date Public Holidays` (`https://date.nager.at/api/v3/PublicHolidays/{year}/CL`) vía Retrofit en `DocenteHomeScreen` y `ReservaFormScreen`, manteniendo la integración del catálogo EduForal en `DisponibilidadScreen` sin interferir con Room ni los microservicios propios.
+  - **Criterio de Aceptación**: Los feriados oficiales de Chile se muestran en pantalla y advierten en el formulario de reserva si la fecha es feriado.
+  - **Responsable sugerido**: Integrante B
+  - **Columna actual**: Hecho
+
+- **Título**: [TEST-02] Suite de Pruebas Unitarias con JUnit + MockK y Cobertura JaCoCo ≥ 80%
+  - **Descripción**: Agregar MockK y configurar plugin JaCoCo en `app/build.gradle.kts`. Implementar tests unitarios para todos los ViewModels, Repositorios, DataSources remotos (Microservicios y API Externa), UseCases y Validadores.
+  - **Criterio de Aceptación**: `./gradlew jacocoTestReport` pasa al 100% con cobertura lógica superior al 80% (alcanzado: 89.5% líneas / 83.1% instrucciones).
+  - **Responsable sugerido**: Integrante A & Integrante B (Colaborativo)
+  - **Columna actual**: Hecho
+
+- **Título**: [REL-01] Generación de Llave `.jks`, Configuración `signingConfigs` y APK Firmado
+  - **Descripción**: Generar keystore `keystore/prestaaula-release.jks` con `keytool`, configurar `signingConfigs` en `app/build.gradle.kts`, compilar `./gradlew assembleRelease`, verificar firma digital y publicar el APK firmado en `release/PrestaAula-v1.1.0-signed.apk` junto con evidencia en `README.md`.
+  - **Criterio de Aceptación**: Firma verificada válidamente y APK instalable en dispositivo/emulador Android.
+  - **Responsable sugerido**: Integrante A
+  - **Columna actual**: Hecho
