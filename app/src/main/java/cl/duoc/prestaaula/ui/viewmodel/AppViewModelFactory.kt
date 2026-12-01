@@ -25,7 +25,12 @@ class AppViewModelFactory(
                 PerfilViewModel(container.authRepository) as T
             }
             modelClass.isAssignableFrom(DocenteHomeViewModel::class.java) -> {
-                DocenteHomeViewModel(container.authRepository, container.reservaRepository, container.prestamoRepository) as T
+                DocenteHomeViewModel(
+                    container.authRepository,
+                    container.reservaRepository,
+                    container.prestamoRepository,
+                    container.feriadosChileDataSource
+                ) as T
             }
             modelClass.isAssignableFrom(DisponibilidadViewModel::class.java) -> {
                 DisponibilidadViewModel(
@@ -35,7 +40,14 @@ class AppViewModelFactory(
                 ) as T
             }
             modelClass.isAssignableFrom(ReservaFormViewModel::class.java) -> {
-                ReservaFormViewModel(extraArgLong, container.authRepository, container.equipoRepository, container.bloqueHorarioRepository, container.reservarEquipoUseCase) as T
+                ReservaFormViewModel(
+                    extraArgLong,
+                    container.authRepository,
+                    container.equipoRepository,
+                    container.bloqueHorarioRepository,
+                    container.reservarEquipoUseCase,
+                    container.feriadosChileDataSource
+                ) as T
             }
             modelClass.isAssignableFrom(MisReservasViewModel::class.java) -> {
                 MisReservasViewModel(container.authRepository, container.reservaRepository) as T
@@ -60,7 +72,11 @@ class AppViewModelFactory(
                 DevolucionViewModel(extraArgString, container.prestamoRepository, container.equipoRepository, container.authRepository, container.registrarDevolucionUseCase) as T
             }
             modelClass.isAssignableFrom(CraDashboardViewModel::class.java) -> {
-                CraDashboardViewModel(container.equipoRepository, container.prestamoRepository) as T
+                CraDashboardViewModel(
+                    container.equipoRepository,
+                    container.prestamoRepository,
+                    container.microserviceSyncDataSource
+                ) as T
             }
             modelClass.isAssignableFrom(ReportesViewModel::class.java) -> {
                 ReportesViewModel(container.equipoRepository, container.prestamoRepository) as T

@@ -14,11 +14,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Devices
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -153,6 +156,63 @@ fun DocenteHomeScreen(
                                     text = "• ${prestamo.equipo.tipo.displayName} (${prestamo.equipo.codigoInterno}) - Curso: ${prestamo.prestamo.curso}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // API Externa Pública (Nager.Date Feriados de Chile)
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row {
+                                Icon(Icons.Default.Event, contentDescription = "Feriados Chile")
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Próximos Feriados Chile",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            IconButton(onClick = viewModel::cargarFeriadosChile) {
+                                Icon(Icons.Default.Refresh, contentDescription = "Actualizar feriados")
+                            }
+                        }
+                        Text(
+                            text = "Fuente externa Retrofit: Nager.Date Public Holidays API (CL)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        when {
+                            uiState.feriadosCargando -> {
+                                Text(
+                                    text = "Consultando calendario oficial de feriados...",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            uiState.proximosFeriados.isNotEmpty() -> {
+                                uiState.proximosFeriados.forEach { feriado ->
+                                    Text(
+                                        text = "• ${feriado.date}: ${feriado.localName}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            }
+                            else -> {
+                                Text(
+                                    text = uiState.feriadosMensaje ?: "Presiona actualizar para consultar feriados.",
+                                    style = MaterialTheme.typography.bodySmall
                                 )
                             }
                         }

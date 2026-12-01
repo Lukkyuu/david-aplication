@@ -10,6 +10,7 @@ import cl.duoc.prestaaula.data.local.dao.UsuarioDao
 import cl.duoc.prestaaula.data.local.entity.ReservaEntity
 import cl.duoc.prestaaula.data.local.relation.ReservaConDetalle
 import cl.duoc.prestaaula.data.local.transaction.TransactionRunner
+import cl.duoc.prestaaula.data.remote.microservice.MicroserviceSyncDataSource
 import cl.duoc.prestaaula.data.worker.ReminderWorker
 import cl.duoc.prestaaula.domain.model.EstadoEquipo
 import cl.duoc.prestaaula.domain.model.EstadoReserva
@@ -22,7 +23,8 @@ class ReservaRepositoryImpl(
     private val equipoDao: EquipoDao,
     private val transactionRunner: TransactionRunner,
     private val usuarioDao: UsuarioDao? = null,
-    private val context: Context? = null
+    private val context: Context? = null,
+    private val syncDataSource: MicroserviceSyncDataSource? = null
 ) : ReservaRepository {
 
     override suspend fun crearReserva(reserva: ReservaEntity): Result<Long> {
@@ -97,6 +99,14 @@ class ReservaRepositoryImpl(
                     // Ignorar en entornos de test unitario puro
                 }
             }
+            syncDataSource?.sincronizarCrearReserva(
+                reserva.copy(
+                    id = id,
+                    curso = reserva.curso.trim(),
+                    observaciones = reserva.observaciones.trim(),
+                    estado = EstadoReserva.ACTIVA
+                )
+            )
             Result.success(id)
         } catch (e: Exception) {
             Result.failure(e)
@@ -113,6 +123,7 @@ class ReservaRepositoryImpl(
 
         return try {
             reservaDao.updateEstado(reservaId, EstadoReserva.CANCELADA)
+            syncDataSource?.sincronizarCancelarReserva(reservaId)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)

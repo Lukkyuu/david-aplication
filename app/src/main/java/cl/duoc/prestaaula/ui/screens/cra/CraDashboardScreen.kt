@@ -14,8 +14,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -79,6 +82,58 @@ fun CraDashboardScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+
+            // Estado de conexión y sincronización en tiempo real con Microservicios Spring Boot
+            item {
+                val sync = uiState.syncStatus
+                val ambosConectados = sync.msEquiposOnline && sync.msPrestamosOnline
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (ambosConectados) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        }
+                    )
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = if (ambosConectados) Icons.Default.CloudDone else Icons.Default.CloudOff,
+                                    contentDescription = "Estado Microservicios"
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Microservicios Spring Boot",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            OutlinedButton(onClick = viewModel::sincronizarMicroservicios) {
+                                Icon(Icons.Default.Sync, contentDescription = "Sincronizar")
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Sincronizar")
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "ms-equipos (:8081): ${if (sync.msEquiposOnline) "EN LÍNEA" else "LOCAL"} • ms-prestamos (:8082): ${if (sync.msPrestamosOnline) "EN LÍNEA" else "LOCAL"}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = sync.lastSyncMessage,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
             }
 
             // Métricas en tiempo real desde la Base de Datos Room

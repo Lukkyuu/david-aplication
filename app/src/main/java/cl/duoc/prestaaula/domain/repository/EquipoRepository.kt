@@ -21,4 +21,5 @@ interface EquipoRepository {
     suspend fun deleteEquipo(equipo: EquipoEntity)
     suspend fun updateEstado(id: Long, estado: EstadoEquipo)
     fun countPorEstadoFlow(estado: EstadoEquipo): Flow<Int>
+    suspend fun sincronizarConMicroservicio(): Result<Int> = Result.success(0)
 }

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cl.duoc.prestaaula.data.local.entity.BloqueHorarioEntity
 import cl.duoc.prestaaula.data.local.entity.EquipoEntity
+import cl.duoc.prestaaula.data.remote.external.FeriadosChileDataSource
 import cl.duoc.prestaaula.domain.repository.AuthRepository
 import cl.duoc.prestaaula.domain.repository.BloqueHorarioRepository
 import cl.duoc.prestaaula.domain.repository.EquipoRepository
@@ -28,6 +29,7 @@ data class ReservaFormUiState(
     val observaciones: String = "",
     val bloques: List<BloqueHorarioEntity> = emptyList(),
     val equiposDisponibles: List<EquipoEntity> = emptyList(),
+    val avisoFeriado: String? = null,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     val isSuccess: Boolean = false
@@ -38,7 +40,8 @@ class ReservaFormViewModel(
     private val authRepository: AuthRepository,
     private val equipoRepository: EquipoRepository,
     private val bloqueHorarioRepository: BloqueHorarioRepository,
-    private val reservarEquipoUseCase: ReservarEquipoUseCase
+    private val reservarEquipoUseCase: ReservarEquipoUseCase,
+    private val feriadosDataSource: FeriadosChileDataSource? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ReservaFormUiState(equipoId = equipoIdArg))
@@ -82,6 +85,18 @@ class ReservaFormViewModel(
     fun onFechaChanged(fecha: String) {
         _uiState.update { it.copy(fecha = fecha, errorMessage = null) }
         actualizarEquiposDisponibles()
+        verificarFeriadoEnFecha(fecha)
+    }
+
+    private fun verificarFeriadoEnFecha(fecha: String) {
+        val ds = feriadosDataSource ?: return
+        viewModelScope.launch {
+            val feriado = ds.buscarFeriadoEnFecha(fecha)
+            val aviso = feriado?.let {
+                "Aviso API Feriados Chile: El ${it.date} corresponde a '${it.localName}'."
+            }
+            _uiState.update { it.copy(avisoFeriado = aviso) }
+        }
     }
 
     fun onBloqueChanged(bloqueId: Long) {

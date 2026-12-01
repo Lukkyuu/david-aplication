@@ -163,6 +163,23 @@ fun ReservaFormScreen(
                 leadingIcon = Icons.Default.CalendarToday
             )
 
+            uiState.avisoFeriado?.let { aviso ->
+                Spacer(modifier = Modifier.height(6.dp))
+                androidx.compose.material3.Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = androidx.compose.material3.CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer
+                    )
+                ) {
+                    Text(
+                        text = aviso,
+                        modifier = Modifier.padding(10.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                    )
+                }
+            }
+
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(text = "Bloque Horario:", style = MaterialTheme.typography.labelLarge)

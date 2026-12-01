@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 data class EquipoDetalleUiState(
     val equipo: EquipoEntity? = null,
@@ -39,4 +40,12 @@ class EquipoDetalleViewModel(
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = EquipoDetalleUiState(isLoading = true)
     )
+
+    fun eliminarEquipo(onDeleted: () -> Unit) {
+        val equipoActual = uiState.value.equipo ?: return
+        viewModelScope.launch {
+            equipoRepository.deleteEquipo(equipoActual)
+            onDeleted()
+        }
+    }
 }

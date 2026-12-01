@@ -11,6 +11,13 @@ import cl.duoc.prestaaula.data.local.transaction.TransactionRunner
 import cl.duoc.prestaaula.data.remote.DefaultEduForalCatalogoDataSource
 import cl.duoc.prestaaula.data.remote.EduForalApiService
 import cl.duoc.prestaaula.data.remote.EduForalCatalogoDataSource
+import cl.duoc.prestaaula.data.remote.external.DefaultFeriadosChileDataSource
+import cl.duoc.prestaaula.data.remote.external.FeriadosChileApiService
+import cl.duoc.prestaaula.data.remote.external.FeriadosChileDataSource
+import cl.duoc.prestaaula.data.remote.microservice.DefaultMicroserviceSyncDataSource
+import cl.duoc.prestaaula.data.remote.microservice.EquiposMicroserviceApi
+import cl.duoc.prestaaula.data.remote.microservice.MicroserviceSyncDataSource
+import cl.duoc.prestaaula.data.remote.microservice.PrestamosMicroserviceApi
 import cl.duoc.prestaaula.data.repository.AuthRepositoryImpl
 import cl.duoc.prestaaula.data.repository.BloqueHorarioRepositoryImpl
 import cl.duoc.prestaaula.data.repository.EquipoRepositoryImpl
@@ -46,6 +53,11 @@ interface AppContainer {
     val bloqueHorarioRepository: BloqueHorarioRepository
     val eduForalApiService: EduForalApiService
     val eduForalCatalogoDataSource: EduForalCatalogoDataSource
+    val equiposMicroserviceApi: EquiposMicroserviceApi
+    val prestamosMicroserviceApi: PrestamosMicroserviceApi
+    val microserviceSyncDataSource: MicroserviceSyncDataSource
+    val feriadosChileApiService: FeriadosChileApiService
+    val feriadosChileDataSource: FeriadosChileDataSource
 
     val reservarEquipoUseCase: ReservarEquipoUseCase
     val registrarPrestamoUseCase: RegistrarPrestamoUseCase
@@ -89,9 +101,33 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         )
     }
 
+    override val equiposMicroserviceApi: EquiposMicroserviceApi by lazy {
+        EquiposMicroserviceApi.create()
+    }
+
+    override val prestamosMicroserviceApi: PrestamosMicroserviceApi by lazy {
+        PrestamosMicroserviceApi.create()
+    }
+
+    override val microserviceSyncDataSource: MicroserviceSyncDataSource by lazy {
+        DefaultMicroserviceSyncDataSource(
+            equiposApi = equiposMicroserviceApi,
+            prestamosApi = prestamosMicroserviceApi
+        )
+    }
+
+    override val feriadosChileApiService: FeriadosChileApiService by lazy {
+        FeriadosChileApiService.create()
+    }
+
+    override val feriadosChileDataSource: FeriadosChileDataSource by lazy {
+        DefaultFeriadosChileDataSource(apiService = feriadosChileApiService)
+    }
+
     override val equipoRepository: EquipoRepository by lazy {
         EquipoRepositoryImpl(
-            equipoDao = database.equipoDao()
+            equipoDao = database.equipoDao(),
+            syncDataSource = microserviceSyncDataSource
         )
     }
 
@@ -101,7 +137,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             equipoDao = database.equipoDao(),
             transactionRunner = transactionRunner,
             usuarioDao = database.usuarioDao(),
-            context = context
+            context = context,
+            syncDataSource = microserviceSyncDataSource
         )
     }
 
@@ -118,7 +155,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             prestamoDao = database.prestamoDao(),
             equipoDao = database.equipoDao(),
             reservaDao = database.reservaDao(),
-            transactionRunner = transactionRunner
+            transactionRunner = transactionRunner,
+            syncDataSource = microserviceSyncDataSource
         )
     }
 

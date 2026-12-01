@@ -12,8 +12,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.QrCode
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -23,10 +25,14 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -54,6 +60,30 @@ fun EquipoDetalleScreen(
     val uiState by viewModel.uiState.collectAsState()
 
     val equipo = uiState.equipo
+    var mostrarConfirmacionEliminar by remember { mutableStateOf(false) }
+
+    if (mostrarConfirmacionEliminar && equipo != null) {
+        AlertDialog(
+            onDismissRequest = { mostrarConfirmacionEliminar = false },
+            title = { Text("Eliminar equipo") },
+            text = { Text("¿Seguro que deseas eliminar ${equipo.codigoInterno} (${equipo.marca} ${equipo.modelo}) del inventario local y del microservicio?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        mostrarConfirmacionEliminar = false
+                        viewModel.eliminarEquipo(onNavigateBack)
+                    }
+                ) {
+                    Text("Eliminar", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { mostrarConfirmacionEliminar = false }) {
+                    Text("Cancelar")
+                }
+            }
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -67,6 +97,11 @@ fun EquipoDetalleScreen(
                 actions = {
                     IconButton(onClick = { onNavigateToEdit(equipoId) }) {
                         Icon(Icons.Default.Edit, contentDescription = "Editar Equipo")
+                    }
+                    if (equipo != null) {
+                        IconButton(onClick = { mostrarConfirmacionEliminar = true }) {
+                            Icon(Icons.Default.Delete, contentDescription = "Eliminar Equipo")
+                        }
                     }
                 }
             )

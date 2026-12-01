@@ -8,6 +8,7 @@ import cl.duoc.prestaaula.data.local.relation.DocenteIncidenciaStats
 import cl.duoc.prestaaula.data.local.relation.EquipoUsoStats
 import cl.duoc.prestaaula.data.local.relation.PrestamoConDetalle
 import cl.duoc.prestaaula.data.local.transaction.TransactionRunner
+import cl.duoc.prestaaula.data.remote.microservice.MicroserviceSyncDataSource
 import cl.duoc.prestaaula.domain.model.EstadoDevolucion
 import cl.duoc.prestaaula.domain.model.EstadoEquipo
 import cl.duoc.prestaaula.domain.model.EstadoReserva
@@ -18,7 +19,8 @@ class PrestamoRepositoryImpl(
     private val prestamoDao: PrestamoDao,
     private val equipoDao: EquipoDao,
     private val reservaDao: ReservaDao,
-    private val transactionRunner: TransactionRunner
+    private val transactionRunner: TransactionRunner,
+    private val syncDataSource: MicroserviceSyncDataSource? = null
 ) : PrestamoRepository {
 
     override suspend fun registrarPrestamo(prestamo: PrestamoEntity): Result<Long> {
@@ -41,6 +43,8 @@ class PrestamoRepositoryImpl(
                 equipoDao.updateEstado(prestamo.equipoId, EstadoEquipo.PRESTADO)
                 id
             }
+            syncDataSource?.sincronizarRegistrarPrestamo(prestamo.copy(id = prestamoId))
+            syncDataSource?.sincronizarEstadoEquipo(prestamo.equipoId, EstadoEquipo.PRESTADO)
             Result.success(prestamoId)
         } catch (e: Exception) {
             Result.failure(e)
@@ -61,6 +65,8 @@ class PrestamoRepositoryImpl(
         }
 
         return try {
+            var equipoIdActualizado = 0L
+            var nuevoEstadoEquipo = EstadoEquipo.DISPONIBLE
             transactionRunner.runInTransaction {
                 val prestamoExistente = prestamoDao.getById(prestamoId)
                     ?: throw IllegalStateException("El préstamo con id $prestamoId no existe")
@@ -74,11 +80,22 @@ class PrestamoRepositoryImpl(
                 )
                 prestamoDao.update(prestamoActualizado)
 
-                val nuevoEstadoEquipo = when (estadoAlDevolver) {
+                nuevoEstadoEquipo = when (estadoAlDevolver) {
                     EstadoDevolucion.DANADO, EstadoDevolucion.INCOMPLETO -> EstadoEquipo.EN_MANTENCION
                     EstadoDevolucion.BUENO, EstadoDevolucion.CON_OBSERVACIONES -> EstadoEquipo.DISPONIBLE
                 }
+                equipoIdActualizado = prestamoExistente.equipoId
                 equipoDao.updateEstado(prestamoExistente.equipoId, nuevoEstadoEquipo)
+            }
+            syncDataSource?.sincronizarRegistrarDevolucion(
+                prestamoId = prestamoId,
+                estadoAlDevolver = estadoAlDevolver,
+                observaciones = observaciones.trim(),
+                rutaFotoEvidencia = rutaFotoEvidencia,
+                encargadoRecibioId = encargadoRecibioId
+            )
+            if (equipoIdActualizado > 0L) {
+                syncDataSource?.sincronizarEstadoEquipo(equipoIdActualizado, nuevoEstadoEquipo)
             }
             Result.success(Unit)
         } catch (e: Exception) {
